@@ -1,0 +1,497 @@
+\documentclass{article}
+\usepackage[utf8]{inputenc}
+\usepackage{geometry}
+\usepackage{datetime2}
+\usepackage{xparse}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{multirow}
+
+% ── Gaya kode Python ─────────────────────────────────────────────────────────
+\definecolor{codebg}{RGB}{245,245,245}
+\definecolor{codegreen}{rgb}{0,0.5,0}
+\definecolor{codegray}{rgb}{0.4,0.4,0.4}
+\definecolor{codepurple}{rgb}{0.5,0,0.5}
+\definecolor{codeblue}{rgb}{0,0,0.8}
+
+\lstdefinestyle{pythonstyle}{
+    backgroundcolor=\color{codebg},
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{codeblue}\bfseries,
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=5pt,
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    tabsize=4,
+    frame=single,
+    rulecolor=\color{black!20},
+    language=Python
+}
+% ─────────────────────────────────────────────────────────────────────────────
+
+\geometry{
+    a4paper,
+    total={170mm,257mm},
+    left=20mm,
+    top=20mm,
+}
+
+\usepackage{graphicx}
+\usepackage{titling}
+
+\title{Tugas 3: \textit{Fuzzy Inference System for deciding PV project price}}
+\date{19 Maret 2026}
+
+\usepackage{fancyhdr}
+\fancypagestyle{plain}{%
+    \fancyhf{}
+    \fancyfoot[R]{}
+    \fancyfoot[L]{}
+    \fancyhead[L]{\includegraphics[width=2cm]{ITS_pojok.pdf}}
+    \fancyhead[R]{\DTMnow}
+}
+\makeatletter
+\def\@maketitle{%
+    \newpage
+    \null
+    \vskip 1em%
+    \begin{center}%
+    \let \footnote \thanks
+        {\LARGE \@title \par}%
+        \vskip 1em%
+    \end{center}%
+    \par
+    \vskip 1em}
+\makeatother
+
+\begin{document}
+
+\maketitle
+
+\noindent\begin{tabular}{@{}ll}
+    Nama:               & Fajar Arian Abadi \\
+    Dosen:              & Muhammad Qomaruz Zaman, S.T., M.T., Ph.D. \\
+    Mata Kuliah:        & Kecerdasan Buatan \\
+    Tautan YouTube:     & - \\
+    Tautan GitHub:      & https://github.com/koninktpspv/Assignment3-KecerdasanBuatan-X- \\
+\end{tabular}
+\vspace{1cm}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section*{Latar Belakang}
+
+\textit{Fuzzy Inference System} (FIS) adalah kerangka kerja yang memetakan
+nilai masukan berupa bilangan nyata (\textit{crisp}) ke nilai keluaran melalui
+tiga tahap: \textit{fuzzifikasi}, \textit{inference} berbasis aturan, dan
+\textit{defuzzifikasi} \cite{ross2016fuzzy}. Model Sugeno orde-0 menggunakan
+nilai tetap (\textit{singleton}) sebagai keluaran setiap aturan, sehingga
+proses \textit{defuzzifikasi} cukup dilakukan dengan rata-rata berbobot
+(\textit{weighted average}) \cite{yen1999fuzzy}. Pendekatan ini efisien secara
+komputasi dan banyak diterapkan pada sistem penentuan keputusan berbasis
+pengetahuan pakar \cite{mamdani1974application}.
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section*{Gambaran Umum Sistem}
+
+Tugas ini merancang FIS Sugeno orde-0 untuk menentukan kelas harga paket
+instalasi panel surya (\textit{photovoltaic}, PV). Sistem memiliki dua masukan
+dan satu keluaran:
+
+\begin{itemize}
+    \item \textbf{Masukan 1} — Luasan area PV (m\textsuperscript{2}):
+          \textit{Sedikit}, \textit{Sedang}, \textit{Banyak}
+    \item \textbf{Masukan 2} — Daya yang dihasilkan (kWp):
+          \textit{Kecil}, \textit{Menengah}, \textit{Besar}
+    \item \textbf{Keluaran} — Harga paket (juta Rp):
+          \textit{Basic} (Rp~15 juta), \textit{Premium} (Rp~35 juta),
+          \textit{Platinum} (Rp~60 juta)
+\end{itemize}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section*{Perancangan Fungsi Keanggotaan}
+
+\subsection*{Masukan 1: Luasan Area PV}
+
+Semesta pembicaraan untuk luasan area PV mencakup rentang $[0, 20]$
+m\textsuperscript{2}, mewakili segmen atap residensial kecil hingga instalasi
+semi-komersial. Tiga fungsi keanggotaan berbentuk linier sepotong-sepotong
+(\textit{piecewise linear}) digunakan \cite{ross2016fuzzy}:
+
+\begin{equation}
+\mu_{Sedikit}(x) =
+\begin{cases}
+    1,                      & x \leq 4 \\
+    \dfrac{8 - x}{4},       & 4 < x < 8 \\
+    0,                      & x \geq 8
+\end{cases}
+\end{equation}
+
+\begin{equation}
+\mu_{Sedang\_area}(x) =
+\begin{cases}
+    0,                      & x \leq 4 \\
+    \dfrac{x - 4}{6},       & 4 < x \leq 10 \\
+    \dfrac{16 - x}{6},      & 10 < x < 16 \\
+    0,                      & x \geq 16
+\end{cases}
+\end{equation}
+
+\begin{equation}
+\mu_{Banyak}(x) =
+\begin{cases}
+    0,                      & x \leq 12 \\
+    \dfrac{x - 12}{4},      & 12 < x < 16 \\
+    1,                      & x \geq 16
+\end{cases}
+\end{equation}
+
+\subsection*{Masukan 2: Daya yang Dihasilkan}
+
+Semesta pembicaraan untuk daya keluaran mencakup rentang $[0, 6]$~kWp,
+meliputi sistem PV residensial standar hingga semi-komersial:
+
+\begin{equation}
+\mu_{Kecil}(p) =
+\begin{cases}
+    1,                      & p \leq 1 \\
+    \dfrac{3 - p}{2},       & 1 < p < 3 \\
+    0,                      & p \geq 3
+\end{cases}
+\end{equation}
+
+\begin{equation}
+\mu_{Menengah}(p) =
+\begin{cases}
+    0,                      & p \leq 1 \\
+    \dfrac{p - 1}{2},       & 1 < p \leq 3 \\
+    \dfrac{5 - p}{2},       & 3 < p < 5 \\
+    0,                      & p \geq 5
+\end{cases}
+\end{equation}
+
+\begin{equation}
+\mu_{Besar}(p) =
+\begin{cases}
+    0,                      & p \leq 3 \\
+    \dfrac{p - 3}{2},       & 3 < p < 5 \\
+    1,                      & p \geq 5
+\end{cases}
+\end{equation}
+
+\subsection*{Keluaran: Nilai \textit{Singleton}}
+
+Mengikuti model Sugeno orde-0 \cite{yen1999fuzzy}, setiap kelas keluaran
+direpresentasikan oleh satu nilai \textit{crisp} tetap (\textit{singleton}):
+
+\begin{table}[htbp]
+\centering
+\caption{Nilai \textit{Singleton} per Kelas Paket}
+\begin{tabular}{lll}
+\hline
+\textbf{Paket} & \textbf{\textit{Singleton} $z_r$ (juta Rp)}
+               & \textbf{Keterangan} \\ \hline
+\textit{Basic}    & 15 & Instalasi kelas dasar \\
+\textit{Premium}  & 35 & Instalasi kelas menengah \\
+\textit{Platinum} & 60 & Instalasi kelas tinggi \\ \hline
+\end{tabular}
+\label{tab:singletons}
+\end{table}
+
+Seluruh fungsi keanggotaan masukan dan nilai \textit{singleton} keluaran
+ditampilkan pada Gambar~\ref{fig:mf_plot}.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.90\linewidth]{fis_pv.png}
+    \caption{Fungsi keanggotaan Masukan~1 (Luasan Area PV), Masukan~2 (Daya),
+             dan Keluaran (Harga Paket, \textit{singleton}). Visualisasi
+             dihasilkan menggunakan Matplotlib \cite{hunter2007matplotlib}.}
+    \label{fig:mf_plot}
+\end{figure}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section*{Basis Aturan}
+
+Dengan 3 nilai linguistik per masukan, basis aturan memuat $3 \times 3 = 9$
+aturan. Operator logika AND diimplementasikan menggunakan fungsi $\min()$,
+yang merupakan T-norm standar untuk operasi konjungsi dalam logika fuzzy
+\cite{ross2016fuzzy}. Tabel~\ref{tab:rules} menyajikan seluruh aturan dalam
+bentuk matriks.
+
+\begin{table}[htbp]
+\centering
+\caption{Matriks Basis Aturan — Keluaran Paket per Kombinasi Masukan}
+\begin{tabular}{ll|ccc}
+\hline
+& & \multicolumn{3}{c}{\textbf{Masukan 2: Daya}} \\
+& & \textit{Kecil} & \textit{Menengah} & \textit{Besar} \\ \hline
+\multirow{3}{*}{\textbf{Masukan 1: Area}}
+    & \textit{Sedikit}
+        & \textit{Basic}
+        & \textit{Basic}
+        & \textbf{\textit{Premium}}  \\
+    & \textit{Sedang}
+        & \textit{Basic}
+        & \textit{Premium}
+        & \textit{Platinum}          \\
+    & \textit{Banyak}
+        & \textit{Premium}
+        & \textit{Platinum}
+        & \textit{Platinum}          \\ \hline
+\end{tabular}
+\label{tab:rules}
+\end{table}
+
+Dalam bentuk aturan IF-THEN secara eksplisit:
+
+\begin{enumerate}
+    \item JIKA Area \textit{Sedikit} DAN Daya \textit{Kecil},
+          MAKA Harga = \textit{Basic} (15)
+    \item JIKA Area \textit{Sedikit} DAN Daya \textit{Menengah},
+          MAKA Harga = \textit{Basic} (15)
+    \item JIKA Area \textit{Sedikit} DAN Daya \textit{Besar},
+          MAKA Harga = \textit{Premium} (35)
+    \item JIKA Area \textit{Sedang} DAN Daya \textit{Kecil},
+          MAKA Harga = \textit{Basic} (15)
+    \item JIKA Area \textit{Sedang} DAN Daya \textit{Menengah},
+          MAKA Harga = \textit{Premium} (35)
+    \item JIKA Area \textit{Sedang} DAN Daya \textit{Besar},
+          MAKA Harga = \textit{Platinum} (60)
+    \item JIKA Area \textit{Banyak} DAN Daya \textit{Kecil},
+          MAKA Harga = \textit{Premium} (35)
+    \item JIKA Area \textit{Banyak} DAN Daya \textit{Menengah},
+          MAKA Harga = \textit{Platinum} (60)
+    \item JIKA Area \textit{Banyak} DAN Daya \textit{Besar},
+          MAKA Harga = \textit{Platinum} (60)
+\end{enumerate}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section*{Pendasaran Pembuatan Aturan}
+
+Aturan-aturan dirancang berdasarkan dua penentu biaya utama dalam sistem
+harga instalasi PV: skala instalasi (luasan area) dan kualitas kinerja panel
+(daya per satuan area). Pendekatan ini konsisten dengan praktik penilaian
+sistem PV berbasis pengetahuan pakar \cite{ross2016fuzzy}.
+
+\textbf{Aturan 1--2 (Area \textit{Sedikit}, Daya \textit{Kecil}/\textit{Menengah}
+$\to$ \textit{Basic}):}
+Instalasi atap kecil dengan panel berperforma standar yang menghasilkan daya
+rendah hingga menengah merupakan konfigurasi kelas dasar. Tidak ada faktor
+yang mendorong harga ke tingkat yang lebih tinggi.
+
+\textbf{Aturan 3 — Aturan Wajib (Area \textit{Sedikit}, Daya \textit{Besar}
+$\to$ \textit{Premium}):}
+Area kecil namun mampu menghasilkan daya besar hanya dimungkinkan melalui
+penggunaan panel efisiensi tinggi, misalnya teknologi \textit{monocrystalline
+HJT} atau \textit{back-contact}. Biaya panel premium dan keahlian instalasi
+khusus yang dibutuhkan menempatkan paket ini pada kelas \textit{Premium},
+terlepas dari keterbatasan luas atap.
+
+\textbf{Aturan 4 (Area \textit{Sedang}, Daya \textit{Kecil} $\to$
+\textit{Basic}):}
+Instalasi berskala menengah dengan keluaran daya yang rendah mengindikasikan
+penggunaan panel kelas bawah (\textit{polycrystalline}) atau adanya kerugian
+akibat bayangan (\textit{shading losses}). Kinerja yang rendah tidak
+membenarkan harga \textit{Premium}.
+
+\textbf{Aturan 5 (Area \textit{Sedang}, Daya \textit{Menengah} $\to$
+\textit{Premium}):}
+Konfigurasi residensial yang seimbang antara luas dan keluaran daya —
+merupakan instalasi \textit{Premium} residensial yang paling umum di pasaran.
+
+\textbf{Aturan 6 (Area \textit{Sedang}, Daya \textit{Besar} $\to$
+\textit{Platinum}):}
+Area menengah dengan keluaran daya tinggi menandakan penggunaan panel
+efisiensi tinggi dalam instalasi yang dioptimalkan. Kombinasi material premium
+dan kualitas rekayasa yang diperlukan membenarkan kelas \textit{Platinum}.
+
+\textbf{Aturan 7 (Area \textit{Banyak}, Daya \textit{Kecil} $\to$
+\textit{Premium}):}
+Instalasi berskala besar, meskipun menggunakan panel berefisiensi rendah,
+tetap melibatkan biaya struktural, material, dan tenaga kerja yang signifikan.
+Skala instalasi saja sudah cukup untuk memasuki kelas \textit{Premium}.
+
+\textbf{Aturan 8--9 (Area \textit{Banyak}, Daya \textit{Menengah}/\textit{Besar}
+$\to$ \textit{Platinum}):}
+Sistem berskala besar dengan keluaran daya baik atau tinggi merepresentasikan
+instalasi kelas komersial — secara tidak ambigu masuk kelas \textit{Platinum}.
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section*{Implementasi}
+
+\begin{lstlisting}[style=pythonstyle,
+    caption={FIS Sugeno orde-0 untuk penentuan harga paket PV dengan
+             \textit{defuzzifikasi weighted average}. NumPy dan Matplotlib
+             digunakan untuk komputasi dan visualisasi
+             \cite{harris2020numpy, hunter2007matplotlib}.}]
+import numpy as np
+import matplotlib.pyplot as plt
+
+# fungsi keanggotaan masukan 1: luasan area PV
+def mf_sedikit(x):
+    if x <= 4:
+        return 1.0
+    elif x < 8:
+        return (8 - x) / 4.0
+    else:
+        return 0.0
+
+def mf_sedang_area(x):
+    if x <= 4:
+        return 0.0
+    elif x <= 10:
+        return (x - 4) / 6.0
+    elif x < 16:
+        return (16 - x) / 6.0
+    else:
+        return 0.0
+
+def mf_banyak(x):
+    if x <= 12:
+        return 0.0
+    elif x < 16:
+        return (x - 12) / 4.0
+    else:
+        return 1.0
+
+# fungsi keanggotaan masukan 2: daya yang dihasilkan
+def mf_kecil(p):
+    if p <= 1:
+        return 1.0
+    elif p < 3:
+        return (3 - p) / 2.0
+    else:
+        return 0.0
+
+def mf_menengah(p):
+    if p <= 1:
+        return 0.0
+    elif p <= 3:
+        return (p - 1) / 2.0
+    elif p < 5:
+        return (5 - p) / 2.0
+    else:
+        return 0.0
+
+def mf_besar(p):
+    if p <= 3:
+        return 0.0
+    elif p < 5:
+        return (p - 3) / 2.0
+    else:
+        return 1.0
+
+# nilai singleton keluaran (juta Rp)
+Z_BASIC    = 15.0
+Z_PREMIUM  = 35.0
+Z_PLATINUM = 60.0
+
+# basis aturan: rule_base[indeks_area][indeks_daya]
+rule_base = [
+    [Z_BASIC,   Z_BASIC,    Z_PREMIUM],   # sedikit
+    [Z_BASIC,   Z_PREMIUM,  Z_PLATINUM],  # sedang
+    [Z_PREMIUM, Z_PLATINUM, Z_PLATINUM],  # banyak
+]
+
+def fuzzify_area(x):
+    return mf_sedikit(x), mf_sedang_area(x), mf_banyak(x)
+
+def fuzzify_daya(p):
+    return mf_kecil(p), mf_menengah(p), mf_besar(p)
+
+def fis(area, daya):
+    mu_area = fuzzify_area(area)
+    mu_daya = fuzzify_daya(daya)
+    pembilang  = 0.0
+    penyebut   = 0.0
+    for i in range(3):
+        for j in range(3):
+            firing = min(mu_area[i], mu_daya[j])   # AND = min()
+            pembilang += firing * rule_base[i][j]
+            penyebut  += firing
+    if penyebut == 0:
+        return 0.0
+    return pembilang / penyebut
+
+# uji kasus: skenario aturan wajib
+area_uji = 4.0    # m^2 (sedikit)
+daya_uji = 4.5    # kWp (besar)
+hasil = fis(area_uji, daya_uji)
+print(f"Area: {area_uji} m2, Daya: {daya_uji} kWp")
+print(f"Harga Paket: Rp {hasil:.2f} juta")
+\end{lstlisting}
+
+% ─────────────────────────────────────────────────────────────────────────────
+\section*{Verifikasi: Defuzzifikasi \textit{Weighted Average}}
+
+Rumus \textit{defuzzifikasi} untuk keluaran \textit{singleton} Sugeno adalah
+rata-rata berbobot \cite{yen1999fuzzy}:
+
+\begin{equation}
+z^* = \frac{\sum_r (f_r \cdot z_r)}{\sum_r f_r}
+\end{equation}
+
+dengan $f_r$ adalah derajat penyalaan (\textit{firing degree}) dan $z_r$
+adalah nilai \textit{singleton} keluaran aturan ke-$r$.
+
+\textbf{Kasus uji:} luasan area $= 4$~m\textsuperscript{2},
+daya $= 4{,}5$~kWp.
+
+Hasil fuzzifikasi:
+\begin{align}
+\mu_{Sedikit}(4)   &= 1{,}0 \qquad
+\mu_{Sedang}(4)     = 0{,}0 \qquad
+\mu_{Banyak}(4)     = 0{,}0 \\
+\mu_{Kecil}(4{,}5)    &= 0{,}0 \qquad
+\mu_{Menengah}(4{,}5) = \frac{5 - 4{,}5}{2} = 0{,}25 \qquad
+\mu_{Besar}(4{,}5)    = \frac{4{,}5 - 3}{2}  = 0{,}75
+\end{align}
+
+Hanya dua aturan yang aktif (aturan lain memiliki $f_r = 0$):
+
+\begin{table}[htbp]
+\centering
+\caption{Aturan Aktif untuk Kasus Uji ($x = 4$~m\textsuperscript{2},
+         $p = 4{,}5$~kWp)}
+\begin{tabular}{llccc}
+\hline
+\textbf{Aturan} & \textbf{Kondisi}
+    & \textbf{$f_r = \min(\cdot)$}
+    & \textbf{$z_r$}
+    & \textbf{$f_r \cdot z_r$} \\ \hline
+2 & \textit{Sedikit} DAN \textit{Menengah}
+    & $\min(1{,}0;\ 0{,}25) = 0{,}25$ & 15 & 3{,}75  \\
+3 & \textit{Sedikit} DAN \textit{Besar}
+    & $\min(1{,}0;\ 0{,}75) = 0{,}75$ & 35 & 26{,}25 \\ \hline
+  & \textbf{Total} & 1{,}00 & & 30{,}00 \\ \hline
+\end{tabular}
+\label{tab:firing}
+\end{table}
+
+\begin{equation}
+z^* = \frac{0{,}25 \times 15 + 0{,}75 \times 35}{0{,}25 + 0{,}75}
+    = \frac{3{,}75 + 26{,}25}{1{,}0}
+    = \mathbf{30{,}00 \text{ juta Rp}} \checkmark
+\end{equation}
+
+Aturan wajib (Aturan~3: \textit{Sedikit} DAN \textit{Besar} $\to$
+\textit{Premium}) aktif dengan $f_r = 0{,}75$, mendominasi keluaran dan
+menarik hasil mendekati \textit{singleton} \textit{Premium} (35~juta),
+sesuai dengan yang diharapkan.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
